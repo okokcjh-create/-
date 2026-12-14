@@ -571,38 +571,6 @@
     f.classList.add('go');
   }
 
-  /* 찰칵 소리: 파일 없이 짧은 소리를 직접 만듦 */
-  let audioCtx = null;
-  function playShutter() {
-    try {
-      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-      if (audioCtx.state === 'suspended') audioCtx.resume();
-      const now = audioCtx.currentTime;
-      // 짧은 잡음(셔터 느낌)
-      const len = Math.floor(audioCtx.sampleRate * 0.09);
-      const buf = audioCtx.createBuffer(1, len, audioCtx.sampleRate);
-      const data = buf.getChannelData(0);
-      for (let i = 0; i < len; i++) data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3);
-      const src = audioCtx.createBufferSource();
-      src.buffer = buf;
-      const g = audioCtx.createGain();
-      g.gain.setValueAtTime(0.9, now);
-      src.connect(g).connect(audioCtx.destination);
-      src.start(now);
-      // 딸깍 하는 짧은 음
-      const osc = audioCtx.createOscillator();
-      const og = audioCtx.createGain();
-      osc.type = 'square';
-      osc.frequency.setValueAtTime(1400, now);
-      osc.frequency.exponentialRampToValueAtTime(600, now + 0.05);
-      og.gain.setValueAtTime(0.25, now);
-      og.gain.exponentialRampToValueAtTime(0.001, now + 0.07);
-      osc.connect(og).connect(audioCtx.destination);
-      osc.start(now);
-      osc.stop(now + 0.08);
-    } catch (e) { /* 소리가 안 나도 촬영은 계속 */ }
-  }
-
   function takeShot() {
     const v = $('video');
     const c = document.createElement('canvas');
@@ -619,7 +587,6 @@
     ctx.drawImage(v, sx, sy, sw, sh, 0, 0, c.width, c.height);
 
     shots.push({ canvas: c, thumb: c.toDataURL('image/jpeg', 0.8) });
-    playShutter();
     flash();
     renderStrip();
 
