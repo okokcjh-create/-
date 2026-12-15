@@ -157,6 +157,11 @@
   }
 
   /* ----- 알림 ----- */
+  .save-box { position: fixed; inset: 0; z-index: 60; background: #fff; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1.2vh; padding: 2vh 2vw; }
+  .save-box[hidden] { display: none !important; }
+  .save-title { font-size: 4vh; font-weight: 800; color: #c0392b; margin: 0; }
+  .save-sub { font-size: 2.6vh; color: #5a4a4a; margin: 0; }
+  .save-box img { height: 70vh; max-width: 90vw; object-fit: contain; border-radius: 1vh; box-shadow: 0 0.5vh 2vh rgba(0,0,0,.2); -webkit-touch-callout: default; user-select: auto; }
   .toast {
     position: fixed; left: 50%; bottom: 4vh; z-index: 10;
     transform: translate(-50%, 20px);
@@ -257,6 +262,12 @@
   </div>
 </div>
 
+<div id="save-box" class="save-box" hidden>
+  <p class="save-title">🖼️ 사진을 길게 눌러 저장하세요</p>
+  <p class="save-sub">사진을 손가락으로 꾹 누른 뒤 "이미지 저장"을 누르세요.</p>
+  <img id="save-img" alt="인생네컷">
+  <button class="btn big" id="btn-save-close">확인</button>
+</div>
 <div id="toast" class="toast"></div>
 
 <script>
@@ -738,6 +749,14 @@
     return new Blob(parts, { type: 'application/pdf' });
   }
 
+  let saveUrl = null;
+  function showSaveBox(blob) {
+    if (saveUrl) URL.revokeObjectURL(saveUrl);
+    saveUrl = URL.createObjectURL(blob);
+    $('save-img').src = saveUrl;
+    $('save-box').hidden = false;
+  }
+
   function downloadBlob(blob, name) {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
@@ -747,7 +766,7 @@
     a.click();
     a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 20000);
-    showToast('✅ PDF가 저장되었어요! 가로 5cm × 세로 15cm, 실제 크기(100%)로 인쇄하세요');
+    showToast('✅ 사진이 저장되었어요! 인쇄할 때는 실제 크기(100%)로 설정하세요');
   }
 
   function savePhoto() {
@@ -764,14 +783,17 @@
       const d = new Date();
       const p = n => String(n).padStart(2, '0');
       const name = `인생네컷_${selectedTheme.name}_${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}_${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}.pdf`;
-      const file = new File([blob], name, { type: 'application/pdf' });
-      // 태블릿/휴대폰: 공유 창을 띄워 '파일에 저장', '드라이브', '프린터' 중 고르게 함
-      if (navigator.canShare && navigator.canShare({ files: [file] }) && navigator.share) {
-        navigator.share({ files: [file], title: '인생네컷' })
+      const jpgName = name.replace(/\.pdf$/, '.jpg');
+      const jpgBlob = new Blob([bytes], { type: 'image/jpeg' });
+      const jpgFile = new File([jpgBlob], jpgName, { type: 'image/jpeg' });
+      // 1) 공유 창이 되는 기기: 사진을 공유 창으로 보냄 ('이미지 저장', '드라이브', '프린터' 등)
+      if (navigator.canShare && navigator.share && navigator.canShare({ files: [jpgFile] })) {
+        navigator.share({ files: [jpgFile], title: '인생네컷' })
           .then(() => showToast('✅ 저장 또는 인쇄 방법을 골라 주세요'))
-          .catch(() => { downloadBlob(blob, name); });
+          .catch(() => showSaveBox(jpgBlob));
       } else {
-        downloadBlob(blob, name);
+        // 2) 공유가 안 되는 기기: 사진을 화면에 크게 보여주고 길게 눌러 저장하게 함
+        showSaveBox(jpgBlob);
       }
     } catch (e) {
       showToast('저장에 실패했어요. 선생님께 알려주세요.');
@@ -798,6 +820,7 @@
   $('btn-home').onclick = goHome;
 
   $('btn-permit').onclick = askCamera;
+  $('btn-save-close').onclick = () => { $('save-box').hidden = true; };
   $('btn-go-theme').onclick = () => show('screen-theme');
 
   document.addEventListener('gesturestart', e => e.preventDefault());
